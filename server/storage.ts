@@ -84,8 +84,9 @@ export class DatabaseStorage implements IStorage {
     const [teacher] = await db.select().from(teachers).where(eq(teachers.email, email));
     if (teacher) return teacher;
     
-    // Students don't have email in the schema, so we use student number instead
-    return undefined;
+    // Students don't have email, so check if this is a student number instead
+    const [student] = await db.select().from(students).where(eq(students.studentNumber, email));
+    return student;
   }
 
   async createUser(userData: any): Promise<User> {
