@@ -12,6 +12,8 @@ import {
   rooms,
   seatingPlans,
   seatAssignments,
+  errorLogs,
+  auditLogs,
   type Teacher,
   type Student,
   type User,
@@ -22,9 +24,13 @@ import {
   type Subject,
   type Class,
   type ClassSession,
+  type ErrorLog,
+  type InsertErrorLog,
+  type AuditLog,
+  type InsertAuditLog,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, or } from "drizzle-orm";
+import { eq, and, or, desc } from "drizzle-orm";
 
 export interface IStorage {
   // User operations
@@ -66,6 +72,12 @@ export interface IStorage {
   // Seating operations
   createSeatingPlan(plan: any): Promise<any>;
   assignSeat(assignment: any): Promise<any>;
+  
+  // Logging operations
+  logError(errorData: InsertErrorLog): Promise<ErrorLog>;
+  logAudit(auditData: InsertAuditLog): Promise<AuditLog>;
+  getErrorLogs(limit?: number): Promise<ErrorLog[]>;
+  getAuditLogs(limit?: number, userId?: string): Promise<AuditLog[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -242,6 +254,47 @@ export class DatabaseStorage implements IStorage {
       .values(assignmentData)
       .returning();
     return assignment;
+  }
+
+  async logError(errorData: InsertErrorLog): Promise<ErrorLog> {
+    const [errorLog] = await db
+      .insert(errorLogs)
+      .values(errorData)
+      .returning();
+    return errorLog;
+  }
+
+  async logAudit(auditData: InsertAuditLog): Promise<AuditLog> {
+    const [auditLog] = await db
+      .insert(auditLogs)
+      .values(auditData)
+      .returning();
+    return auditLog;
+  }
+
+  async getErrorLogs(limit: number = 100): Promise<ErrorLog[]> {
+    return await db
+      .select()
+      .from(errorLogs)
+      .orderBy(desc(errorLogs.timestamp))
+      .limit(limit);
+  }
+
+  async getAuditLogs(limit: number = 100, userId?: string): Promise<AuditLog[]> {
+    if (userId) {
+      return await db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.userId, userId))
+        .orderBy(desc(auditLogs.timestamp))
+        .limit(limit);
+    }
+    
+    return await db
+      .select()
+      .from(auditLogs)
+      .orderBy(desc(auditLogs.timestamp))
+      .limit(limit);
   }
 }
 

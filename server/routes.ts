@@ -3,10 +3,14 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, requireAuth, requireRole } from "./auth";
 import { insertExamSchema, insertExamRecordSchema, loginSchema } from "@shared/schema";
+import { AuditLogger, requestLoggingMiddleware } from "./logging";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
   setupAuth(app);
+  
+  // Add request logging middleware after auth/session setup
+  app.use(requestLoggingMiddleware);
 
   // Authentication routes are handled in setupAuth
 
@@ -156,6 +160,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ message: "Student report endpoint" });
     } catch (error) {
       res.status(500).json({ message: "Failed to generate student report" });
+    }
+  });
+
+  // Test routes for logging system
+  app.get("/api/test/error", (req, res, next) => {
+    // Intentionally throw an error to test error logging
+    const error = new Error("Test error for logging system");
+    next(error);
+  });
+
+  app.get("/api/test/audit", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as any;
+      
+      // Test audit logging
+      await AuditLogger.logView(
+        "test_resource",
+        "test-123",
+        user.id,
+        user.role === 'student' ? 'student' : 'teacher',
+        user.email || `student_${user.id}`,
+        req
+      );
+      
+      res.json({ message: "Audit log test completed" });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to test audit logging" });
+    }
+  });
+
+  // Logging status routes for admin
+  app.get("/api/admin/logs/errors", requireRole(['admin']), async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const errorLogs = await storage.getErrorLogs(limit);
+      res.json(errorLogs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch error logs" });
+    }
+  });
+
+  app.get("/api/admin/logs/audit", requireRole(['admin']), async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const userId = req.query.userId as string;
+      const auditLogs = await storage.getAuditLogs(limit, userId);
+      res.json(auditLogs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch audit logs" });
     }
   });
 

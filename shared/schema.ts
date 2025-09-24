@@ -188,6 +188,42 @@ export const gradeScaleItems = pgTable("grade_scale_items", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// --- ERROR_LOGS ---
+export const errorLogs = pgTable("error_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+  level: text("level").notNull(), // error, warn, info
+  message: text("message").notNull(),
+  stack: text("stack"),
+  userId: uuid("user_id"), // Can be teacher or student
+  userType: text("user_type"), // teacher or student
+  requestPath: text("request_path"),
+  requestMethod: text("request_method"),
+  userAgent: text("user_agent"),
+  ipAddress: text("ip_address"),
+  sessionId: text("session_id"),
+  metadata: text("metadata"), // JSON string for additional context
+});
+
+// --- AUDIT_LOGS ---
+export const auditLogs = pgTable("audit_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+  action: text("action").notNull(), // login, logout, create, update, delete, view
+  resource: text("resource").notNull(), // table/entity affected
+  resourceId: uuid("resource_id"), // ID of affected resource
+  userId: uuid("user_id").notNull(), // Can be teacher or student
+  userType: text("user_type").notNull(), // teacher or student
+  userEmail: text("user_email").notNull(),
+  oldValues: text("old_values"), // JSON string of previous values
+  newValues: text("new_values"), // JSON string of new values
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  sessionId: text("session_id"),
+  success: boolean("success").default(true).notNull(),
+  errorMessage: text("error_message"),
+});
+
 // Relations
 export const teachersRelations = relations(teachers, ({ many }) => ({
   classSessions: many(classSessions),
@@ -283,6 +319,16 @@ export const insertExamRecordSchema = createInsertSchema(examRecords).omit({
   updatedAt: true,
 });
 
+export const insertErrorLogSchema = createInsertSchema(errorLogs).omit({
+  id: true,
+  timestamp: true,
+});
+
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
+  id: true,
+  timestamp: true,
+});
+
 export const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
@@ -300,6 +346,10 @@ export type InsertExamRecord = z.infer<typeof insertExamRecordSchema>;
 export type Subject = typeof subjects.$inferSelect;
 export type Class = typeof classes.$inferSelect;
 export type ClassSession = typeof classSessions.$inferSelect;
+export type ErrorLog = typeof errorLogs.$inferSelect;
+export type InsertErrorLog = z.infer<typeof insertErrorLogSchema>;
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type LoginData = z.infer<typeof loginSchema>;
 
 // User type that can be either teacher or student

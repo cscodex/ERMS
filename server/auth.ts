@@ -7,6 +7,7 @@ import { promisify } from "util";
 import { storage } from "./storage";
 import { User } from "@shared/schema";
 import connectPg from "connect-pg-simple";
+import { AuditLogger } from "./logging";
 
 declare global {
   namespace Express {
@@ -103,13 +104,36 @@ export function setupAuth(app: Express) {
     }
   });
 
-  app.post("/api/login", passport.authenticate("local"), (req, res) => {
+  app.post("/api/login", passport.authenticate("local"), async (req, res) => {
+    const user = req.user!;
+    
+    // Log successful login
+    await AuditLogger.logLogin(
+      user.id,
+      user.role === 'student' ? 'student' : 'teacher',
+      user.email || `student_${user.id}`,
+      req
+    );
+    
     res.status(200).json(req.user);
   });
 
-  app.post("/api/logout", (req, res, next) => {
-    req.logout((err) => {
+  app.post("/api/logout", async (req, res, next) => {
+    const user = req.user;
+    
+    req.logout(async (err) => {
       if (err) return next(err);
+      
+      // Log successful logout if user was authenticated
+      if (user) {
+        await AuditLogger.logLogout(
+          user.id,
+          user.role === 'student' ? 'student' : 'teacher',
+          user.email || `student_${user.id}`,
+          req
+        );
+      }
+      
       res.sendStatus(200);
     });
   });
